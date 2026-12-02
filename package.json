@@ -4,11 +4,7 @@
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev",
-    "start": "wrangler dev",
-    "test": "vitest",
-    "cf-typegen": "wrangler types",
-    "postdeploy": "wrangler d1 execute DB --file=schema.sql --remote"
+    "dev": "wrangler dev"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.8.19",
