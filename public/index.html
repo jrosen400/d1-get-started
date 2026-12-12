@@ -215,14 +215,17 @@ function apply(rows){var ch=false;rows.forEach(function(r){var k=r.coll+"|"+r.id
   if(r.del){if(D[r.coll][r.id]){delete D[r.coll][r.id];ch=true}}else{var cur=D[r.coll][r.id];if(!cur||cur.u<=r.u){D[r.coll][r.id]={data:r.data,u:r.u,by:r.by};ch=true}}});return ch}
 function flush(){if(flushing){again=true;return}flushing=true;
  var rows=Object.keys(PEND).map(function(k){return PEND[k]}),sent={};rows.forEach(function(r){sent[r.coll+"|"+r.id]=r.u});
- fetch("/api/sync?since="+SINCE,{method:rows.length?"POST":"GET",headers:rows.length?{"content-type":"application/json"}:{},body:rows.length?JSON.stringify({rows:rows}):undefined,credentials:"include",cache:"no-store"})
+ fetch("/api/sync?since="+SINCE,{method:rows.length?"POST":"GET",headers:rows.length?{"content-type":"application/json"}:{},body:rows.length?JSON.stringify({rows:rows}):undefined,credentials:"include",cache:"no-store",redirect:"manual"})
  .then(function(r){if(r.type==="opaqueredirect"||r.redirected&&!/\/api\//.test(r.url)){throw {code:"signin"}}if(!/json/.test(r.headers.get("content-type")||""))throw {code:"noserver"};return r.json().then(function(j){if(!r.ok)throw j;return j})})
  .then(function(j){Object.keys(sent).forEach(function(k){if(PEND[k]&&PEND[k].u===sent[k])delete PEND[k]});if(j.me&&j.me!==ME){ME=j.me;lsSet("rh_me",ME)}
    var ch=apply(j.rows||[]);persist();ONLINE=true;
    if(!SEEDCHK){SEEDCHK=true;seed()}
    if(ch)renderAll();else renderStatus();if(j.more)setTimeout(flush,50)})
- .catch(function(e){ONLINE=false;renderStatus(e&&e.code==="signin"?"Signed out. Reopen the app to sign in again.":e&&e.code==="noserver"?"App server not running: deploy as a Pages project (see guide).":e&&e.error==="no_db"?"Database not connected (Bindings: DB).":e&&e.error==="locked"?"Sign-in lock missing (Cloudflare Access).":e&&e.error==="not_family"?"This email isn't on the family list.":null)})
+ .catch(function(e){ONLINE=false;if(e&&e.code==="signin"&&reSignIn())return;renderStatus(e&&e.code==="signin"?"Signed out. Reopen the app to sign in again.":e&&e.code==="noserver"?"App server not running: deploy as a Pages project (see guide).":e&&e.error==="no_db"?"Database not connected (Bindings: DB).":e&&e.error==="locked"?"Sign-in lock missing (Cloudflare Access).":e&&e.error==="not_family"?"This email isn't on the family list.":null)})
  .then(function(){flushing=false;if(again){again=false;flush()}})}
+// Cloudflare Access sign-in ran out: reload the page once so Access can sign this device back in.
+// Unsent changes stay saved on the device and go up right after.
+function reSignIn(){try{var t=+sessionStorage.getItem("rh_resign")||0;if(Date.now()-t<120000)return false;sessionStorage.setItem("rh_resign",Date.now())}catch(e){}renderStatus("Signing in again…");location.reload();return true}
 var SEEDCHK=false;
 function seed(){if(get("set","seeded"))return;
  var cats=[["mwzl4anvvn9b","Groceries"],["mwzl4anvjl24","Gas"],["mwzl4anvq39j","Eating out"],["mwzl4anvqid7","Kids & activities"],["mwzl4anvx3ms","Fun night"],["mwzl4anvxivj","Household"],["mwzl4anvlt6f","Cards & eBay supplies"],["mwzl4anv1xb3","Gifts"],["mwzl4anvpt7v","Other"]];
